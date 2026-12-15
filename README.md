@@ -19,6 +19,7 @@ eTreego CCS 充電通訊紀錄分析工具。讀取 DC 充電樁 SECC 端的 V2G
 - Session 資訊：協定、EVCCID、EVSEID、SOC 起訖、EV/EVSE 上限、最大輸出電流與功率、估算能量、結束原因
 - 訊息與事件列表，點選可跳到該時間並檢視完整 JSON
 - 匯出 PNG、CSV（UTF-8 BOM，Excel 可直接開啟）
+- 中文 / English 介面切換（右上角按鈕，會記住上次選擇）
 
 ## 紀錄格式
 
