@@ -182,7 +182,7 @@ const GROUP_ORDER=['計算值','跨訊息合併','CurrentDemandRes','CurrentDema
   'ChargeParameterDiscoveryReq','WeldingDetectionRes','WeldingDetectionReq','PowerDeliveryReq','PowerDeliveryRes','CableCheckRes','CableCheckReq'];
 
 const S={files:[],cur:null,selected:[],colors:{},colorIdx:0,view:null,xMode:'elapsed',showPhase:true,showEvents:true,
-  yZero:false,showDots:true,openGroups:{'計算值':true,'跨訊息合併':true,'CurrentDemandRes':true,'CurrentDemandReq':true},
+  yZero:false,showDots:true,openGroups:{'EVSE（充電樁）':true,'EV（車輛）':true,'計算值':true,'跨訊息合併':true,'CurrentDemandRes':true,'CurrentDemandReq':true},
   sessIdx:-1,hover:null,selEvent:null};
 const $=id=>document.getElementById(id);
 
@@ -355,14 +355,61 @@ function renderInfo(){
 }
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c])}
 
+
+/* ====================== 標準物理量目錄（載入檔案前即顯示） ====================== */
+const ZH={EVSEPresentVoltage:'EVSE 輸出電壓',EVSEPresentCurrent:'EVSE 輸出電流',EVSEMaximumVoltageLimit:'EVSE 最大電壓限制',
+  EVSEMaximumCurrentLimit:'EVSE 最大電流限制',EVSEMaximumPowerLimit:'EVSE 最大功率限制',EVSEMinimumVoltageLimit:'EVSE 最小電壓限制',
+  EVSEMinimumCurrentLimit:'EVSE 最小電流限制',EVSECurrentRegulationTolerance:'電流調節容差',EVSEPeakCurrentRipple:'峰值電流漣波',
+  EVSEEnergyToBeDelivered:'EVSE 預計供電量',EVSECurrentLimitAchieved:'已達電流限制',EVSEVoltageLimitAchieved:'已達電壓限制',
+  EVSEPowerLimitAchieved:'已達功率限制',EVTargetVoltage:'EV 目標電壓',EVTargetCurrent:'EV 目標電流',EVRESSSOC:'電池 SOC',
+  EVMaximumVoltageLimit:'EV 最大電壓限制',EVMaximumCurrentLimit:'EV 最大電流限制',EVMaximumPowerLimit:'EV 最大功率限制',
+  EVEnergyCapacity:'EV 電池容量',EVEnergyRequest:'EV 需求能量',FullSOC:'滿充 SOC',BulkSOC:'快充目標 SOC',
+  RemainingTimeToFullSoC:'到滿充剩餘時間',RemainingTimeToBulkSoC:'到快充目標剩餘時間',ChargingComplete:'充電完成',
+  BulkChargingComplete:'快充完成',EVReady:'EV 就緒',EVCabinConditioning:'車室空調',EVRESSConditioning:'電池溫控',
+  ReadyToChargeState:'準備充電',PMax:'排程最大功率'};
+const CATALOG=[
+  ['計算值',[['DERIVED|EVSEPower','EVSE 輸出功率 (V×I)','kW'],['DERIVED|EVTargetPower','EV 需求功率 (V×I)','kW']]],
+  ['EVSE（充電樁）',[['EVSEPresentVoltage','V'],['EVSEPresentCurrent','A'],['EVSEMaximumVoltageLimit','V'],['EVSEMaximumCurrentLimit','A'],
+    ['EVSEMaximumPowerLimit','kW'],['EVSEMinimumVoltageLimit','V'],['EVSEMinimumCurrentLimit','A'],
+    ['EVSECurrentLimitAchieved','bool'],['EVSEVoltageLimitAchieved','bool'],['EVSEPowerLimitAchieved','bool']]],
+  ['EV（車輛）',[['EVTargetVoltage','V'],['EVTargetCurrent','A'],['EVRESSSOC','%'],['EVMaximumVoltageLimit','V'],['EVMaximumCurrentLimit','A'],
+    ['EVMaximumPowerLimit','kW'],['EVEnergyCapacity','kWh'],['EVEnergyRequest','kWh'],['FullSOC','%'],['BulkSOC','%'],
+    ['RemainingTimeToFullSoC','s'],['RemainingTimeToBulkSoC','s'],['ChargingComplete','bool'],['BulkChargingComplete','bool'],['EVReady','bool']]]
+].map(([g,arr])=>[g,arr.map(a=>a.length===3?{key:a[0],label:a[1],unit:a[2]}:{key:'ALL|'+a[0],leaf:a[0],label:a[0],unit:a[1]})]);
+const zhOf=leaf=>ZH[leaf]||'';
+// 目錄鍵（ALL|欄位）對應到實際檔案中的訊號
+function resolveKey(D,k){
+  if(D.sig.has(k))return k;
+  if(!k.startsWith('ALL|'))return null;
+  const leaf=k.slice(4);let best=null;
+  for(const s of D.sig.values()){if(s.group==='計算值'||s.group==='跨訊息合併')continue;if(leafOf(s.key.split('|')[1]||'')!==leaf)continue;
+    const rank=s.group==='CurrentDemandRes'?0:s.group==='CurrentDemandReq'?1:2;if(!best||rank<best.r)best={k:s.key,r:rank}}
+  return best?best.k:null;
+}
+function renderCatalog(el){
+  const q=$('sigSearch').value.trim().toLowerCase();let h='<div class="muted" style="font-size:11px;margin:0 2px 6px">可先勾選要看的物理量，載入檔案後會自動畫出</div>';
+  for(const [g,arr] of CATALOG){
+    const items=arr.filter(s=>!q||(s.label+' '+zhOf(s.leaf)).toLowerCase().includes(q));if(!items.length)continue;
+    const open=q||S.openGroups[g];const nSel=items.filter(s=>S.selected.includes(s.key)).length;
+    h+='<div class="grp'+(open?'':' closed')+'" data-g="'+esc(g)+'" data-cat="1"><div class="gh"><span class="arr">'+(open?'▾':'▸')+'</span>'+esc(g)+' <span class="cnt">('+items.length+(nSel?'，已選 '+nSel:'')+')</span></div><div class="items">';
+    for(const s of items){const on=S.selected.includes(s.key);const zh=zhOf(s.leaf);
+      h+='<label class="item" title="'+esc(s.leaf||s.label)+'"><input type="checkbox" data-k="'+esc(s.key)+'"'+(on?' checked':'')+'>'+
+        '<span class="sw" style="background:'+(on?colorFor(s.key):'transparent')+';border:1px solid '+(on?colorFor(s.key):'#cfd8d3')+'"></span>'+
+        '<span class="nm">'+(zh?esc(zh)+' <span class="muted" style="font-size:11px">'+esc(s.label)+'</span>':esc(s.label))+'</span>'+
+        (s.unit==='bool'?'<span class="tag">旗標</span>':'<span class="u">'+esc(s.unit)+'</span>')+'</label>'}
+    h+='</div></div>';
+  }
+  el.innerHTML=h;
+}
+
 /* ====================== 訊號清單 ====================== */
 function colorFor(key){if(!S.colors[key]){S.colors[key]=PALETTE[S.colorIdx%PALETTE.length];S.colorIdx++}return S.colors[key]}
 function renderSignals(){
-  const D=S.cur,el=$('sigList');if(!D){el.innerHTML='';return}
+  const D=S.cur,el=$('sigList');if(!D){renderCatalog(el);return}
   const q=$('sigSearch').value.trim().toLowerCase();
   const groups={};
   for(const s of D.sig.values()){
-    if(q&&!(s.label+' '+s.title).toLowerCase().includes(q))continue;
+    if(q&&!(s.label+' '+s.title+' '+zhOf(s.label)).toLowerCase().includes(q))continue;
     (groups[s.group]=groups[s.group]||[]).push(s);
   }
   const names=Object.keys(groups).sort((a,b)=>{const ia=GROUP_ORDER.indexOf(a),ib=GROUP_ORDER.indexOf(b);return (ia<0?99:ia)-(ib<0?99:ib)||a.localeCompare(b)});
@@ -376,7 +423,7 @@ function renderSignals(){
       const on=S.selected.includes(s.key);
       h+='<label class="item" title="'+esc(s.title)+'（'+s.pts.length+' 筆）"><input type="checkbox" data-k="'+esc(s.key)+'"'+(on?' checked':'')+'>'+
         '<span class="sw" style="background:'+(on?colorFor(s.key):'transparent')+';border:1px solid '+(on?colorFor(s.key):'#cfd8d3')+'"></span>'+
-        '<span class="nm">'+esc(s.label)+'</span>'+(s.kind==='bool'?'<span class="tag">旗標</span>':'<span class="u">'+esc(s.unit)+'</span>')+'</label>';
+        '<span class="nm">'+(zhOf(s.label)?esc(zhOf(s.label))+' <span class="muted" style="font-size:11px">'+esc(s.label)+'</span>':esc(s.label))+'</span>'+(s.kind==='bool'?'<span class="tag">旗標</span>':'<span class="u">'+esc(s.unit)+'</span>')+'</label>';
     }
     h+='</div></div>';
   }
@@ -395,7 +442,8 @@ $('sigSearch').addEventListener('input',renderSignals);
 $('selNone').onclick=()=>{S.selected=[];renderSignals();draw()};
 $('selDefault').onclick=()=>{applyDefaults();renderSignals();draw()};
 function applyDefaults(){
-  const D=S.cur;if(!D)return;S.selected=[];
+  const D=S.cur;S.selected=[];
+  if(!D){for(const alts of DEFAULT_KEYS){S.selected.push(alts[0]);colorFor(alts[0])}return}
   for(const alts of DEFAULT_KEYS){const k=alts.find(k=>D.sig.has(k));if(k){S.selected.push(k);colorFor(k)}}
   if(!S.selected.length){const s=[...D.sig.values()].find(s=>s.kind==='num');if(s){S.selected.push(s.key);colorFor(s.key)}}
 }
@@ -691,13 +739,15 @@ function selectFile(i){
   else ss.style.display='none';
   S.sessIdx=-1;ss.value='-1';
   $('drop').classList.add('hidden');
+  // 將目錄中勾選的項目對應到此檔案的實際訊號
+  S.selected=[...new Set(S.selected.map(k=>{const r=resolveKey(D,k);if(r&&r!==k&&S.colors[k]&&!S.colors[r])S.colors[r]=S.colors[k];return r||k}))];
   if(!S.selected.some(k=>D.sig.has(k)))applyDefaults();
   S.marker=null;S.selEvent=null;resetView();renderInfo();renderSignals();renderEvents();draw();
   $('json').innerHTML='<span class="muted">點選左側訊息可檢視完整內容</span>';
 }
 $('fileSel').onchange=e=>selectFile(+e.target.value);
 $('sessSel').onchange=e=>{S.sessIdx=+e.target.value;resetView();renderInfo();renderEvents();draw()};
-draw();
+applyDefaults();renderSignals();draw();
 </script>
 </body>
 </html>
