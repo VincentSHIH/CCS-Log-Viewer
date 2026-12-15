@@ -30,16 +30,18 @@ header .spacer{flex:1}
 .btn.on{background:var(--blue-pale);border-color:var(--blue-soft);color:var(--blue-dark)}
 select{border:1px solid var(--line);border-radius:6px;padding:4px 8px;background:#fff;max-width:280px}
 #app{display:grid;grid-template-columns:310px 1fr;height:calc(100% - 58px)}
-aside{border-right:1px solid var(--line);background:#fbfcfa;display:flex;flex-direction:column;min-height:0}
+aside{border-right:1px solid var(--line);background:#fbfcfa;display:flex;flex-direction:column;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+aside::-webkit-scrollbar{width:8px}aside::-webkit-scrollbar-thumb{background:#cfdcd2;border-radius:4px}
 .card{background:var(--panel);border:1px solid var(--line2);border-radius:8px;margin:10px 10px 0;padding:10px 12px}
 .card h3{margin:0 0 6px;font-size:12px;font-weight:600;color:var(--green-dark);letter-spacing:.5px}
 #info table{width:100%;border-collapse:collapse}
 #info td{padding:2px 0;vertical-align:top;font-size:12px}
 #info td:first-child{color:var(--muted);width:46%;padding-right:6px;white-space:nowrap}
 #info td{word-break:break-word}
-#sigCard{flex:1;display:flex;flex-direction:column;min-height:0;margin-bottom:10px}
+#sigCard{flex:none;display:flex;flex-direction:column;margin-bottom:10px}
+#info{flex:none}
 #sigSearch{width:100%;border:1px solid var(--line);border-radius:6px;padding:5px 8px;margin-bottom:6px}
-#sigList{flex:1;overflow:auto;margin:0 -6px;padding:0 6px}
+#sigList{margin:0 -6px;padding:0 6px}
 .grp{margin-bottom:6px}
 .grp>.gh{display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;font-size:12px;padding:4px 2px;color:var(--blue-dark);user-select:none}
 .grp>.gh .cnt{color:var(--muted);font-weight:400}
